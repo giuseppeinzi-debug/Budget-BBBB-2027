@@ -24,17 +24,17 @@ label{display:block;font-size:12px;font-weight:750;margin:11px 0 5px}input,selec
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<div id="loginGate" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f5f9">
+<div id="loginGate" class="hidden" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f5f9">
  <div class="panel" style="width:min(100%,420px);padding:24px">
   <div class="brand" style="color:#315d91">BUDGET BBBB · 2027</div>
-  <h2 style="margin:12px 0 6px">Accedi al budget condiviso</h2>
-  <p class="muted">Usa la tua email autorizzata. Riceverai un link sicuro per entrare.</p>
+  <h2 style="margin:12px 0 6px">Accesso amministratore</h2>
+  <p class="muted">Il budget è consultabile pubblicamente. Solo Beppe Beppe può accedere qui per modificarlo.</p>
   <label for="loginEmail">Indirizzo email</label><input id="loginEmail" type="email" autocomplete="email" placeholder="nome@email.it">
   <button class="btn primary" id="loginSend" style="width:100%;margin-top:14px">Invia link di accesso</button>
   <p class="muted" id="loginMessage" aria-live="polite"></p>
  </div>
 </div>
-<header id="appHeader" class="hidden"><div class="head"><div><div class="brand">BUDGET BBBB · 2027</div><h1>La casa, in equilibrio.</h1></div><button class="refresh" onclick="location.reload()">↻ Aggiorna</button></div></header>
+<header id="appHeader" class="hidden"><div class="head"><div><div class="brand">BUDGET BBBB · 2027</div><h1>La casa, in equilibrio.</h1></div><div style="display:flex;gap:7px"><button class="refresh" id="adminAccess">Admin</button><button class="refresh" onclick="location.reload()">↻ Aggiorna</button></div></div></header>
 <main id="appMain" class="hidden">
 <section id="home">
 <div class="monthbar"><strong id="monthlabel">Gennaio 2027</strong><input id="month" type="month" value="2027-01" aria-label="Seleziona mese"></div>
@@ -122,8 +122,8 @@ async function loadCloud(){
 }
 async function activateUser(user){
  const email=(user.email||'').toLowerCase();
- if(!['giuseppeinzi@gmail.com','bettinivaleria105@gmail.com'].includes(email)){
-  await sb.auth.signOut();$('loginMessage').textContent='Email non autorizzata per questo budget.';return;
+ if(email!=='giuseppeinzi@gmail.com'){
+  await sb.auth.signOut();$('loginMessage').textContent='Accesso amministratore riservato a Beppe Beppe.';return;
  }
  currentUser=user;isAdmin=email==='giuseppeinzi@gmail.com';
  $('loginGate').classList.add('hidden');$('appHeader').classList.remove('hidden');$('appMain').classList.remove('hidden');
@@ -131,17 +131,25 @@ async function activateUser(user){
  $('notice').textContent=isAdmin?'Sei l’amministratore: le modifiche vengono sincronizzate con il dispositivo di Betta.':'Modalità consultazione: puoi vedere tutti i dati aggiornati da Beppe, ma non modificarli.';
  try{await loadCloud();}catch(e){$('loginGate').classList.remove('hidden');$('appHeader').classList.add('hidden');$('appMain').classList.add('hidden');$('loginMessage').textContent='Errore nel caricamento del budget: '+e.message;}
 }
+async function openPublicView(){
+ currentUser=null;isAdmin=false;
+ $('loginGate').classList.add('hidden');$('appHeader').classList.remove('hidden');$('appMain').classList.remove('hidden');
+ document.querySelectorAll('.nav button[data-tab="manage"]').forEach(b=>b.classList.add('hidden'));
+ $('notice').textContent='Accesso pubblico in sola consultazione: chiunque abbia il link può vedere importi, voci e storico. Solo Beppe Beppe può modificarli.';
+ try{await loadCloud();}catch(e){$('notice').textContent='Impossibile caricare il budget: '+e.message;}
+}
 async function bootAuth(){
  const {data:{session}}=await sb.auth.getSession();
- if(session) await activateUser(session.user);
+ if(session) await activateUser(session.user); else await openPublicView();
  sb.auth.onAuthStateChange(async(_event,session)=>{
   if(session) await activateUser(session.user);
-  else {currentUser=null;cloudReady=false;$('loginGate').classList.remove('hidden');$('appHeader').classList.add('hidden');$('appMain').classList.add('hidden');}
+  else {currentUser=null;cloudReady=false;await openPublicView();}
  });
 }
+$('adminAccess').onclick=()=>{$('loginGate').classList.remove('hidden');$('loginMessage').textContent='';$('loginEmail').value='';};
 $('loginSend').onclick=async()=>{
  const email=$('loginEmail').value.trim().toLowerCase();
- if(!['giuseppeinzi@gmail.com','bettinivaleria105@gmail.com'].includes(email)){ $('loginMessage').textContent='Usa una delle due email autorizzate.';return;}
+ if(email!=='giuseppeinzi@gmail.com'){ $('loginMessage').textContent='Accesso amministratore riservato a Beppe Beppe.';return;}
  const btn=$('loginSend'),msg=$('loginMessage');
  btn.disabled=true;msg.textContent='Invio in corso…';
  try{
@@ -161,6 +169,6 @@ function clearForm(){$('editid').value='';$('desc').value='';$('amount').value='
 $('cancel').onclick=clearForm;window.editEntry=id=>{if(!isAdmin)return;let x=data.find(z=>z.id===id);$('editid').value=x.id;$('desc').value=x.desc;$('amount').value=x.amount;$('account').value=x.account;$('owner').value=x.owner;$('kind').value=x.kind;$('entrymonth').value=x.month;$('formtitle').textContent='Modifica voce';show('manage');window.scrollTo({top:0,behavior:'smooth'})};
 window.deleteEntry=id=>{if(!isAdmin)return;if(confirm('Eliminare questa voce?')){data=data.filter(x=>x.id!==id);persist()}};
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='budget-bbbb-backup.json';a.click();URL.revokeObjectURL(a.href)};
-$('import').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v))throw Error();data=v;persist();alert('Backup importato.')}catch{alert('File backup non valido.')}};
+$('import').onchange=async e=>{if(!isAdmin){alert('Importazione riservata a Beppe Beppe.');return}try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v))throw Error();data=v;persist();alert('Backup importato.')}catch{alert('File backup non valido.')}};
 render();bootAuth();
 </script></body></html>
