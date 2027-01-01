@@ -87,7 +87,7 @@ function persist(){
  }
 }
 function current(){return $('month').value}
-function share(x,who){if(x.kind!=='expense')return 0;let v=Number(x.amount)||0;if(x.owner===who)return v;if(x.owner==='Entrambi')return v/2;return 0}
+function share(x,who){if(x.kind!=='expense')return 0;let v=Number(x.amount)||0;if(x.owner===who||x.owner==='Entrambi')return v;return 0}
 function render(){
  const m=current(),items=data.filter(x=>x.month===m),expenses=items.filter(x=>x.kind==='expense');
  $('monthlabel').textContent=new Date(m+'-02T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'}).replace(/^./,c=>c.toUpperCase());
