@@ -151,7 +151,6 @@ $('loginSend').onclick=async()=>{
   msg.textContent='Invio non riuscito: '+(err?.message||'errore di rete o servizio')+'. Riprova più tardi.';
  }finally{btn.disabled=false;}
 };
-};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function show(tab){if(tab==='manage'&&!isAdmin)return;['home','manage','history'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));$('month').onchange=render;
