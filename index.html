@@ -71,7 +71,7 @@ const defaults=[
 const SUPABASE_URL='https://jnxszqdkbttohewohjws.supabase.co';
 const SUPABASE_KEY='sb_publishable_UnIEF4pkpWI5uMw-ZyOefw_ufsvSqgB';
 const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-let currentUser=null, isAdmin=false, cloudReady=false, cloudTimer=null;
+let currentUser=null, isAdmin=false, cloudReady=false, cloudTimer=null, budgetChannel=null;
 let data=JSON.parse(localStorage.getItem('budgetBBBB2027')||'null');
 if(!data){data=defaults.map((x,i)=>({id:String(i+1),month:'2027-01',desc:x[0],amount:x[1],account:x[2],owner:'',kind:['Quota Parents','Assegno Thea','Buoni pasto'].includes(x[0])?'income':'expense'}));}
 let person='Beppe';
@@ -112,11 +112,13 @@ async function loadCloud(){
   if(insertError) throw insertError;
  } else { throw new Error('Il budget condiviso deve essere inizializzato da Beppe. Riprova tra poco.'); }
  cloudReady=true;render();
- sb.channel('budget-live').on('postgres_changes',{event:'*',schema:'public',table:'budget_state',filter:'id=eq.main'},payload=>{
-  if(payload.new && Array.isArray(payload.new.payload)){
-   data=payload.new.payload;localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
-  }
- }).subscribe();
+ if(!budgetChannel){
+  budgetChannel=sb.channel('budget-live').on('postgres_changes',{event:'*',schema:'public',table:'budget_state',filter:'id=eq.main'},payload=>{
+   if(payload.new && Array.isArray(payload.new.payload)){
+    data=payload.new.payload;localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
+   }
+  }).subscribe();
+ }
 }
 async function activateUser(user){
  const email=(user.email||'').toLowerCase();
