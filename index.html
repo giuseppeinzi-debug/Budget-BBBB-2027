@@ -140,9 +140,17 @@ async function bootAuth(){
 $('loginSend').onclick=async()=>{
  const email=$('loginEmail').value.trim().toLowerCase();
  if(!['giuseppeinzi@gmail.com','bettinivaleria105@gmail.com'].includes(email)){ $('loginMessage').textContent='Usa una delle due email autorizzate.';return;}
- $('loginSend').disabled=true;$('loginMessage').textContent='Invio in corso…';
- const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+'/Budget-BBBB-2027/'}});
- $('loginSend').disabled=false;$('loginMessage').textContent=error?error.message:'Link inviato! Controlla la tua email.';
+ const btn=$('loginSend'),msg=$('loginMessage');
+ btn.disabled=true;msg.textContent='Invio in corso…';
+ try{
+  const {data:result,error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+'/Budget-BBBB-2027/'}});
+  if(error) throw error;
+  msg.textContent='Richiesta accettata da Supabase. Controlla Posta in arrivo e Spam; se non arriva, attendi qualche minuto.';
+ }catch(err){
+  console.error('Errore invio link Budget BBBB:',err);
+  msg.textContent='Invio non riuscito: '+(err?.message||'errore di rete o servizio')+'. Riprova più tardi.';
+ }finally{btn.disabled=false;}
+};
 };
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function show(tab){if(tab==='manage'&&!isAdmin)return;['home','manage','history'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
