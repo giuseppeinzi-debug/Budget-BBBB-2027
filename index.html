@@ -21,10 +21,21 @@ main{max-width:620px;margin:auto;padding:13px 14px 34px}.monthbar{display:flex;j
 label{display:block;font-size:12px;font-weight:750;margin:11px 0 5px}input,select{width:100%;border:1px solid #d6dde7;border-radius:10px;padding:11px;background:#fff;color:var(--ink)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:0;border-radius:11px;background:#e9eef5;color:#233b5d;padding:11px 14px;font-weight:750;font-size:12px}.btn.primary{background:var(--navy);color:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.entry{padding:10px 0;border-bottom:1px solid var(--line)}.entry:last-child{border:0}.entrytop{display:flex;justify-content:space-between;gap:8px;font-size:13px}.entrymeta{font-size:11px;color:var(--muted);margin-top:4px}.empty{font-size:12px;color:var(--muted);padding:10px 0}.hidden{display:none!important}.footer{text-align:center;color:#8a94a5;font-size:10px;padding:15px 0}
 @media(min-width:520px){main{padding-top:18px}.heroamount{font-size:42px}.account{padding:14px}.account strong{font-size:19px}}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
-<header><div class="head"><div><div class="brand">BUDGET BBBB · 2027</div><h1>La casa, in equilibrio.</h1></div><button class="refresh" onclick="location.reload()">↻ Aggiorna</button></div></header>
-<main>
+<div id="loginGate" style="min-height:100vh;display:grid;place-items:center;padding:24px;background:#f3f5f9">
+ <div class="panel" style="width:min(100%,420px);padding:24px">
+  <div class="brand" style="color:#315d91">BUDGET BBBB · 2027</div>
+  <h2 style="margin:12px 0 6px">Accedi al budget condiviso</h2>
+  <p class="muted">Usa la tua email autorizzata. Riceverai un link sicuro per entrare.</p>
+  <label for="loginEmail">Indirizzo email</label><input id="loginEmail" type="email" autocomplete="email" placeholder="nome@email.it">
+  <button class="btn primary" id="loginSend" style="width:100%;margin-top:14px">Invia link di accesso</button>
+  <p class="muted" id="loginMessage" aria-live="polite"></p>
+ </div>
+</div>
+<header id="appHeader" class="hidden"><div class="head"><div><div class="brand">BUDGET BBBB · 2027</div><h1>La casa, in equilibrio.</h1></div><button class="refresh" onclick="location.reload()">↻ Aggiorna</button></div></header>
+<main id="appMain" class="hidden">
 <section id="home">
 <div class="monthbar"><strong id="monthlabel">Gennaio 2027</strong><input id="month" type="month" value="2027-01" aria-label="Seleziona mese"></div>
 <div class="people"><button id="bettaBtn" onclick="setPerson('Betta')"><img class="avatar" src="assets/betta.jpg" alt=""><span class="personlabel">BETTA BETTA</span></button><button id="beppeBtn" class="active" onclick="setPerson('Beppe')"><img class="avatar" src="assets/beppe.jpg" alt=""><span class="personlabel">BEPPE BEPPE</span></button></div>
@@ -57,11 +68,24 @@ label{display:block;font-size:12px;font-weight:750;margin:11px 0 5px}input,selec
 const defaults=[
 ['Condominio',0,'N26'],['Mutuo',387,'Intesa'],['Finanziamento 1',162,'Mediobanca'],['Finanziamento 2',79,'Mediobanca'],['Luce',45,'Intesa'],['Gas',0,'Intesa'],['Daily Expenses',150,'N26'],['Wi-Fi',13,'Intesa'],['Extra',0,'N26'],['Assegno Thea',0,'Da definire'],['Quota Parents',100,'Da definire'],['Buoni pasto',0,'Da definire'],['Accantonamento mese successivo',0,'Da definire']
 ];
+const SUPABASE_URL='https://jnxszqdkbttohewohjws.supabase.co';
+const SUPABASE_KEY='sb_publishable_UnIEF4pkpWI5uMw-ZyOefw_ufsvSqgB';
+const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+let currentUser=null, isAdmin=false, cloudReady=false, cloudTimer=null;
 let data=JSON.parse(localStorage.getItem('budgetBBBB2027')||'null');
 if(!data){data=defaults.map((x,i)=>({id:String(i+1),month:'2027-01',desc:x[0],amount:x[1],account:x[2],owner:'',kind:['Quota Parents','Assegno Thea','Buoni pasto'].includes(x[0])?'income':'expense'}));}
 let person='Beppe';
 const $=id=>document.getElementById(id), euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n||0);
-function persist(){localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render()}
+function persist(){
+ localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
+ if(isAdmin && cloudReady){
+  clearTimeout(cloudTimer);
+  cloudTimer=setTimeout(async()=>{
+   const {error}=await sb.from('budget_state').upsert({id:'main',payload:data,updated_by:currentUser.email,updated_at:new Date().toISOString()});
+   if(error) alert('Errore di sincronizzazione: '+error.message);
+  },250);
+ }
+}
 function current(){return $('month').value}
 function share(x,who){if(x.kind!=='expense')return 0;let v=Number(x.amount)||0;if(x.owner===who)return v;if(x.owner==='Entrambi')return v/2;return 0}
 function render(){
@@ -78,14 +102,56 @@ function render(){
  let months=[...new Set(data.map(x=>x.month))].sort().reverse();$('historydata').innerHTML=months.map(mm=>{let es=data.filter(x=>x.month===mm&&x.kind==='expense'),v=es.reduce((s,x)=>s+Number(x.amount),0);return '<div class="entry"><div class="entrytop"><b>'+new Date(mm+'-02T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'})+'</b><b>'+euro(v)+'</b></div><div class="entrymeta">Totale spese registrate</div></div>'}).join('')||'<div class="empty">Nessun dato.</div>';
 }
 function setPerson(p){person=p;render()}
+async function loadCloud(){
+ const {data:row,error}=await sb.from('budget_state').select('payload').eq('id','main').maybeSingle();
+ if(error) throw error;
+ if(row && Array.isArray(row.payload)){data=row.payload;localStorage.setItem('budgetBBBB2027',JSON.stringify(data));}
+ else if(isAdmin){
+  if(!Array.isArray(data)) data=[];
+  const {error:insertError}=await sb.from('budget_state').insert({id:'main',payload:data,updated_by:currentUser.email});
+  if(insertError) throw insertError;
+ }
+ cloudReady=true;render();
+ sb.channel('budget-live').on('postgres_changes',{event:'*',schema:'public',table:'budget_state',filter:'id=eq.main'},payload=>{
+  if(payload.new && Array.isArray(payload.new.payload)){
+   data=payload.new.payload;localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
+  }
+ }).subscribe();
+}
+async function activateUser(user){
+ const email=(user.email||'').toLowerCase();
+ if(!['giuseppeinzi@gmail.com','bettinivaleria@libero.it'].includes(email)){
+  await sb.auth.signOut();$('loginMessage').textContent='Email non autorizzata per questo budget.';return;
+ }
+ currentUser=user;isAdmin=email==='giuseppeinzi@gmail.com';
+ $('loginGate').classList.add('hidden');$('appHeader').classList.remove('hidden');$('appMain').classList.remove('hidden');
+ document.querySelectorAll('.nav button[data-tab="manage"]').forEach(b=>b.classList.toggle('hidden',!isAdmin));
+ $('notice').textContent=isAdmin?'Sei l’amministratore: le modifiche vengono sincronizzate con il dispositivo di Betta.':'Modalità consultazione: puoi vedere tutti i dati aggiornati da Beppe, ma non modificarli.';
+ try{await loadCloud();}catch(e){$('loginGate').classList.remove('hidden');$('appHeader').classList.add('hidden');$('appMain').classList.add('hidden');$('loginMessage').textContent='Errore nel caricamento del budget: '+e.message;}
+}
+async function bootAuth(){
+ const {data:{session}}=await sb.auth.getSession();
+ if(session) await activateUser(session.user);
+ sb.auth.onAuthStateChange(async(_event,session)=>{
+  if(session) await activateUser(session.user);
+  else {currentUser=null;cloudReady=false;$('loginGate').classList.remove('hidden');$('appHeader').classList.add('hidden');$('appMain').classList.add('hidden');}
+ });
+}
+$('loginSend').onclick=async()=>{
+ const email=$('loginEmail').value.trim().toLowerCase();
+ if(!['giuseppeinzi@gmail.com','bettinivaleria@libero.it'].includes(email)){ $('loginMessage').textContent='Usa una delle due email autorizzate.';return;}
+ $('loginSend').disabled=true;$('loginMessage').textContent='Invio in corso…';
+ const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});
+ $('loginSend').disabled=false;$('loginMessage').textContent=error?error.message:'Link inviato! Controlla la tua email.';
+};
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function show(tab){['home','manage','history'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
+function show(tab){if(tab==='manage'&&!isAdmin)return;['home','manage','history'].forEach(id=>$(id).classList.toggle('hidden',id!==tab));document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab))}
 document.querySelectorAll('.nav button').forEach(b=>b.onclick=()=>show(b.dataset.tab));$('month').onchange=render;
-$('save').onclick=()=>{let desc=$('desc').value.trim(),amount=Number($('amount').value);if(!desc||!Number.isFinite(amount)||amount<0){alert('Inserisci descrizione e importo valido.');return}let obj={id:$('editid').value||String(Date.now()),month:$('entrymonth').value,desc,amount,account:$('account').value,owner:$('owner').value,kind:$('kind').value};let i=data.findIndex(x=>x.id===obj.id);if(i>=0)data[i]=obj;else data.push(obj);$('month').value=obj.month;clearForm();persist();show('home')};
+$('save').onclick=()=>{if(!isAdmin)return;let desc=$('desc').value.trim(),amount=Number($('amount').value);if(!desc||!Number.isFinite(amount)||amount<0){alert('Inserisci descrizione e importo valido.');return}let obj={id:$('editid').value||String(Date.now()),month:$('entrymonth').value,desc,amount,account:$('account').value,owner:$('owner').value,kind:$('kind').value};let i=data.findIndex(x=>x.id===obj.id);if(i>=0)data[i]=obj;else data.push(obj);$('month').value=obj.month;clearForm();persist();show('home')};
 function clearForm(){$('editid').value='';$('desc').value='';$('amount').value='';$('owner').value='';$('formtitle').textContent='Aggiungi una voce'}
-$('cancel').onclick=clearForm;window.editEntry=id=>{let x=data.find(z=>z.id===id);$('editid').value=x.id;$('desc').value=x.desc;$('amount').value=x.amount;$('account').value=x.account;$('owner').value=x.owner;$('kind').value=x.kind;$('entrymonth').value=x.month;$('formtitle').textContent='Modifica voce';show('manage');window.scrollTo({top:0,behavior:'smooth'})};
-window.deleteEntry=id=>{if(confirm('Eliminare questa voce?')){data=data.filter(x=>x.id!==id);persist()}};
+$('cancel').onclick=clearForm;window.editEntry=id=>{if(!isAdmin)return;let x=data.find(z=>z.id===id);$('editid').value=x.id;$('desc').value=x.desc;$('amount').value=x.amount;$('account').value=x.account;$('owner').value=x.owner;$('kind').value=x.kind;$('entrymonth').value=x.month;$('formtitle').textContent='Modifica voce';show('manage');window.scrollTo({top:0,behavior:'smooth'})};
+window.deleteEntry=id=>{if(!isAdmin)return;if(confirm('Eliminare questa voce?')){data=data.filter(x=>x.id!==id);persist()}};
 $('export').onclick=()=>{let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='budget-bbbb-backup.json';a.click();URL.revokeObjectURL(a.href)};
 $('import').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!Array.isArray(v))throw Error();data=v;persist();alert('Backup importato.')}catch{alert('File backup non valido.')}};
-render();
+render();bootAuth();
 </script></body></html>
