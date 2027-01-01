@@ -141,7 +141,7 @@ $('loginSend').onclick=async()=>{
  const email=$('loginEmail').value.trim().toLowerCase();
  if(!['giuseppeinzi@gmail.com','bettinivaleria@libero.it'].includes(email)){ $('loginMessage').textContent='Usa una delle due email autorizzate.';return;}
  $('loginSend').disabled=true;$('loginMessage').textContent='Invio in corso…';
- const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin}});
+ const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:window.location.origin+'/Budget-BBBB-2027/'}});
  $('loginSend').disabled=false;$('loginMessage').textContent=error?error.message:'Link inviato! Controlla la tua email.';
 };
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
