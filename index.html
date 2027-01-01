@@ -74,7 +74,10 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let currentUser=null, isAdmin=false, cloudReady=false, cloudTimer=null, budgetChannel=null;
 let data=JSON.parse(localStorage.getItem('budgetBBBB2027')||'null');
 if(!data){data=defaults.map((x,i)=>({id:String(i+1),month:'2027-01',desc:x[0],amount:x[1],account:x[2],owner:'',kind:['Quota Parents','Assegno Thea','Buoni pasto'].includes(x[0])?'income':'expense'}));}
-let person='Beppe';\nlet historyYear='2026',historyMonth='2026-01';\nconst history2026=[897,1002,952,1254,1220,1163,1182,1211,992,934,1147,1149];\nconst history2026Months=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
+let person='Beppe';
+let historyYear='2026',historyMonth='2026-01';
+const history2026=[897,1002,952,1254,1220,1163,1182,1211,992,934,1147,1149];
+const history2026Months=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
 const $=id=>document.getElementById(id), euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n||0);
 function persist(){
  localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
@@ -116,7 +119,8 @@ function renderHistory(){
 }
 function setHistoryYear(y){historyYear=y;historyMonth=y+'-01';renderHistory()}
 function setHistoryMonth(mm){historyMonth=mm;renderHistory()}
-\nfunction setPerson(p){person=p;render()}
+
+function setPerson(p){person=p;render()}
 async function loadCloud(){
  const {data:row,error}=await sb.from('budget_state').select('payload').eq('id','main').maybeSingle();
  if(error) throw error;
