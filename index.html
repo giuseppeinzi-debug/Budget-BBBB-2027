@@ -20,7 +20,7 @@ main{max-width:620px;margin:auto;padding:13px 14px 34px}.monthbar{display:flex;j
 .panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:11px}.panel h2{font-size:15px;margin:0 0 8px}.muted{color:var(--muted);font-size:12px;line-height:1.5}
 label{display:block;font-size:12px;font-weight:750;margin:11px 0 5px}input,select{width:100%;border:1px solid #d6dde7;border-radius:10px;padding:11px;background:#fff;color:var(--ink)}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.btn{border:0;border-radius:11px;background:#e9eef5;color:#233b5d;padding:11px 14px;font-weight:750;font-size:12px}.btn.primary{background:var(--navy);color:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.entry{padding:10px 0;border-bottom:1px solid var(--line)}.entry:last-child{border:0}.entrytop{display:flex;justify-content:space-between;gap:8px;font-size:13px}.entrymeta{font-size:11px;color:var(--muted);margin-top:4px}.empty{font-size:12px;color:var(--muted);padding:10px 0}.hidden{display:none!important}.footer{text-align:center;color:#8a94a5;font-size:10px;padding:15px 0}
 @media(min-width:520px){main{padding-top:18px}.heroamount{font-size:42px}.account{padding:14px}.account strong{font-size:19px}}
-</style>
+.history-year{display:flex;gap:7px;margin:10px 0}.history-year button,.month-chip{border:1px solid var(--line);background:#f7f9fc;color:#52627a;border-radius:11px;padding:9px 11px;font-size:11px;font-weight:800}.history-year button.active,.month-chip.active{background:var(--navy);color:#fff;border-color:var(--navy)}.month-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.month-chip{text-align:left;min-width:0;padding:9px}.month-chip b{display:block;font-size:11px}.month-chip span{display:block;font-size:10px;margin-top:4px;opacity:.8}.history-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}.history-kpi{background:#f4f7fb;border-radius:12px;padding:11px}.history-kpi span{display:block;font-size:10px;color:var(--muted)}.history-kpi b{display:block;font-size:17px;margin-top:5px}.chart{display:flex;align-items:end;gap:5px;height:150px;padding:12px 2px 0;border-bottom:1px solid var(--line)}.chart-col{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:5px}.chart-bar{width:100%;max-width:25px;min-height:2px;background:#6c8db6;border-radius:5px 5px 0 0}.chart-col.active .chart-bar{background:var(--navy)}.chart-col small{font-size:9px;color:var(--muted)}.chart-legend{font-size:10px;color:var(--muted);margin-top:8px}.history-detail{margin-top:12px;padding:12px;background:#f7f9fc;border-radius:12px;font-size:12px}.history-detail strong{font-size:16px}.</style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
@@ -58,7 +58,7 @@ label{display:block;font-size:12px;font-weight:750;margin:11px 0 5px}input,selec
 <div class="panel"><div class="sectionhead" style="margin-top:0"><h2>Voci registrate</h2><span>Modifica attribuzioni</span></div><div id="allentries"></div></div>
 </section>
 <section id="history" class="hidden">
-<div class="panel"><h2>Storico mensile</h2><div id="historydata"></div></div>
+<div class="panel"><h2>Andamento delle spese</h2><div class="history-year" id="historyYears"></div><div class="history-kpis" id="historyKpis"></div><div class="chart" id="historyChart"></div><div class="chart-legend">Totale spese comuni registrate · €</div></div><div class="panel"><h2>Seleziona un mese</h2><div class="month-grid" id="historyMonths"></div><div class="history-detail" id="historyDetail"></div></div>
 <div class="panel"><h2>Backup dati</h2><div class="actions"><button class="btn" id="export">Esporta backup JSON</button><label class="btn">Importa backup<input id="import" type="file" accept="application/json" style="display:none"></label></div><p class="muted">I dati sono conservati nel browser del dispositivo. Per condividere gli aggiornamenti tra telefoni serve un archivio condiviso.</p></div>
 </section>
 <div class="nav"><button class="active" data-tab="home">Riepilogo</button><button data-tab="manage">Gestisci</button><button data-tab="history">Storico</button></div>
@@ -74,7 +74,7 @@ const sb=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 let currentUser=null, isAdmin=false, cloudReady=false, cloudTimer=null, budgetChannel=null;
 let data=JSON.parse(localStorage.getItem('budgetBBBB2027')||'null');
 if(!data){data=defaults.map((x,i)=>({id:String(i+1),month:'2027-01',desc:x[0],amount:x[1],account:x[2],owner:'',kind:['Quota Parents','Assegno Thea','Buoni pasto'].includes(x[0])?'income':'expense'}));}
-let person='Beppe';
+let person='Beppe';\nlet historyYear='2026',historyMonth='2026-01';\nconst history2026=[897,1002,952,1254,1220,1163,1182,1211,992,934,1147,1149];\nconst history2026Months=['2026-01','2026-02','2026-03','2026-04','2026-05','2026-06','2026-07','2026-08','2026-09','2026-10','2026-11','2026-12'];
 const $=id=>document.getElementById(id), euro=n=>new Intl.NumberFormat('it-IT',{style:'currency',currency:'EUR'}).format(n||0);
 function persist(){
  localStorage.setItem('budgetBBBB2027',JSON.stringify(data));render();
@@ -99,9 +99,24 @@ function render(){
  $('splitCount').textContent=expenses.length+' voci';
  $('split').innerHTML=expenses.length?expenses.map(x=>{let v=share(x,person),state=x.owner==='Entrambi'?'50% a testa':x.owner===person?'100% tuo':x.owner?'A carico dell’altra persona':'Da assegnare';return '<div class="splitrow"><div><div class="splitname">'+esc(x.desc)+'</div><div class="splitmeta">'+esc(x.account)+' · totale '+euro(x.amount)+'</div></div><div class="splitright"><b>'+euro(v)+'</b><span class="status '+(!x.owner?'pending':'')+'">'+state+'</span></div></div>'}).join(''):'<div class="empty">Nessuna spesa registrata per questo mese.</div>';
  $('allentries').innerHTML=items.length?items.map(x=>'<div class="entry"><div class="entrytop"><b>'+esc(x.desc)+'</b><b>'+euro(x.amount)+'</b></div><div class="entrymeta">'+(x.kind==='income'?'Entrata':'Spesa')+' · '+esc(x.account)+' · '+(x.owner||'Da assegnare')+'</div><div class="actions"><button class="btn" onclick="editEntry(&quot;'+x.id+'&quot;)">Modifica</button><button class="btn" onclick="deleteEntry(&quot;'+x.id+'&quot;)">Elimina</button></div></div>').join(''):'<div class="empty">Nessuna voce registrata.</div>';
- let months=[...new Set(data.map(x=>x.month))].sort().reverse();$('historydata').innerHTML=months.map(mm=>{let es=data.filter(x=>x.month===mm&&x.kind==='expense'),v=es.reduce((s,x)=>s+Number(x.amount),0);return '<div class="entry"><div class="entrytop"><b>'+new Date(mm+'-02T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'})+'</b><b>'+euro(v)+'</b></div><div class="entrymeta">Totale spese registrate</div></div>'}).join('')||'<div class="empty">Nessun dato.</div>';
+ renderHistory();
 }
-function setPerson(p){person=p;render()}
+
+function historyValue(mm){if(mm.startsWith('2026-'))return history2026[Number(mm.slice(5,7))-1];return data.filter(x=>x.month===mm&&x.kind==='expense').reduce((s,x)=>s+Number(x.amount||0),0)}
+function renderHistory(){
+ const months=historyYear==='2026'?history2026Months:[...new Set(data.filter(x=>x.month.startsWith('2027-')).map(x=>x.month))].sort();
+ const vals=months.map(historyValue),total=vals.reduce((a,b)=>a+b,0),avg=months.length?total/months.length:0,max=Math.max(1,...vals),selected=months.includes(historyMonth)?historyMonth:(months[0]||historyYear+'-01');
+ historyMonth=selected;
+ $('historyYears').innerHTML=['2026','2027'].map(y=>'<button class="'+(historyYear===y?'active':'')+'" onclick="setHistoryYear(\''+y+'\')">'+y+'</button>').join('');
+ $('historyKpis').innerHTML='<div class="history-kpi"><span>Totale '+historyYear+'</span><b>'+euro(total)+'</b></div><div class="history-kpi"><span>Media mensile</span><b>'+euro(avg)+'</b></div>';
+ $('historyChart').innerHTML=months.map((mm,i)=>'<div class="chart-col '+(mm===selected?'active':'')+'"><div class="chart-bar" style="height:'+Math.max(2,vals[i]/max*112)+'px"></div><small>'+mm.slice(5,7)+'</small></div>').join('');
+ $('historyMonths').innerHTML=months.length?months.map(mm=>'<button class="month-chip '+(mm===selected?'active':'')+'" onclick="setHistoryMonth(\''+mm+'\')"><b>'+new Date(mm+'-02T12:00:00').toLocaleDateString('it-IT',{month:'long'})+'</b><span>'+euro(historyValue(mm))+'</span></button>').join(''):'<div class="empty">Nessun mese registrato per '+historyYear+'.</div>';
+ const val=historyValue(selected),detail=selected.startsWith('2026-')?'<p>Dato storico 2026 recuperato dai riepiloghi precedenti.</p><strong>'+euro(val)+'</strong><p>Spese comuni del mese (dato storico, non modificabile da qui).</p>':'<p>Spese registrate nel mese.</p><strong>'+euro(val)+'</strong>';
+ $('historyDetail').innerHTML='<b>'+new Date(selected+'-02T12:00:00').toLocaleDateString('it-IT',{month:'long',year:'numeric'})+'</b>'+detail;
+}
+function setHistoryYear(y){historyYear=y;historyMonth=y+'-01';renderHistory()}
+function setHistoryMonth(mm){historyMonth=mm;renderHistory()}
+\nfunction setPerson(p){person=p;render()}
 async function loadCloud(){
  const {data:row,error}=await sb.from('budget_state').select('payload').eq('id','main').maybeSingle();
  if(error) throw error;
