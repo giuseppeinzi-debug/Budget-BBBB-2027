@@ -110,7 +110,7 @@ async function loadCloud(){
   if(!Array.isArray(data)) data=[];
   const {error:insertError}=await sb.from('budget_state').insert({id:'main',payload:data,updated_by:currentUser.email});
   if(insertError) throw insertError;
- }
+ } else { throw new Error('Il budget condiviso deve essere inizializzato da Beppe. Riprova tra poco.'); }
  cloudReady=true;render();
  sb.channel('budget-live').on('postgres_changes',{event:'*',schema:'public',table:'budget_state',filter:'id=eq.main'},payload=>{
   if(payload.new && Array.isArray(payload.new.payload)){
